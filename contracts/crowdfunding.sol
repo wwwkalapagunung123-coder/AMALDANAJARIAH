@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.24;
+pragma solidity ^0.8.20;
+/// #experimental SMTChecker
+pragma experimental SMTChecker;
 
 import "@openzeppelin/contracts/token/ERC721/extensions/ERC721URIStorage.sol";
 
@@ -74,6 +76,7 @@ contract AmalTransparan is ERC721URIStorage {
         _setTokenURI(tokenId, metadataURI);
 
         nextTokenId++;
+        assert(nextTokenId == tokenId + 1);
 
         daftarProgram[tokenId] = ProgramAmal({
             tokenId: tokenId,
@@ -139,7 +142,9 @@ contract AmalTransparan is ERC721URIStorage {
         uint256 jumlah = program.danaTerkumpul;
 
         // Ubah status & catat riwayat SEBELUM mengirim ETH
+        StatusProgram statusLama = program.status;
         program.status = StatusProgram.DISALURKAN;
+        assert(uint256(program.status) > uint256(statusLama));
 
         riwayatProgram[tokenId].push(RiwayatAmal({
             aksi: "DANA_DISALURKAN",
