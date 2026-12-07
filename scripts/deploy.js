@@ -13,27 +13,27 @@ async function main() {
     await contract.waitForDeployment();
 
     const contractAddress = await contract.getAddress();
+    const networkInfo = await hre.ethers.provider.getNetwork();
 
     console.log("Deployment berhasil!");
     console.log("Alamat kontrak:", contractAddress);
 
-    // Simpan alamat kontrak ke file deployment.json
     const deploymentData = {
         contractName: "AmalTransparan",
         address: contractAddress,
-        network: "localhost",
-        chainId: 31337,
+        network: hre.network.name,
+        chainId: Number(networkInfo.chainId),
     };
 
     const deploymentFilePath = path.join(
         __dirname,
         "..",
-        "deployment.json", // Disimpan sebagai deployment.json (tanpa 's') agar sinkron dengan app.py
+        "deployment.json"
     );
 
     fs.writeFileSync(
         deploymentFilePath,
-        JSON.stringify(deploymentData, null, 2),
+        JSON.stringify(deploymentData, null, 2)
     );
 
     console.log("Alamat kontrak telah disimpan ke file deployment.json");

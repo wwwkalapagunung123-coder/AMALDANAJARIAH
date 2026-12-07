@@ -1,6 +1,5 @@
 import html
 import json
-import os
 from datetime import datetime
 from pathlib import Path
 
@@ -9,12 +8,11 @@ import streamlit.components.v2 as components
 from web3 import Web3
 
 # =========================================================
-# KONFIGURASI
+# KONFIGURASI SEPOLIA
 # =========================================================
 
-RPC_URL = "http://127.0.0.1:8545"
+SEPOLIA_CHAIN_ID = 11155111
 PROJECT_DIR = Path(__file__).parent
-DEPLOYMENT_PATH = PROJECT_DIR / "deployment.json"
 ARTIFACT_PATH = (
     PROJECT_DIR
     / "artifacts"
@@ -22,13 +20,7 @@ ARTIFACT_PATH = (
     / "crowdfunding.sol"
     / "AmalTransparan.json"
 )
-
-# Private key untuk menandatangani transaksi.
-# Prioritas: environment variable PRIVATE_KEY, lalu session state,
-# fallback: akun Hardhat #0 (hanya untuk development lokal).
-HARDHAT_KEY_0 = (
-    "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
-)
+FALLBACK_ABI_PATH = PROJECT_DIR / "contracts" / "AmalTransparan.json"
 
 st.set_page_config(
     page_title="Amal Transparan",
@@ -39,14 +31,12 @@ st.set_page_config(
 
 # =========================================================
 # TAMPILAN (CSS) — tema amal jariyah
-# Biru = ketenangan, teal = air yang mengalir (jariyah), emas = cahaya kebaikan
 # =========================================================
 
 BLUE = "#2563eb"
 TEAL = "#0f9d8a"
 GOLD = "#d4a017"
 
-# Pola bintang segi-delapan (motif geometris Islami), dipakai tipis di banner
 STAR = (
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E"
     "%3Cg fill='none' stroke='white' stroke-opacity='.13' stroke-width='1.2'%3E"
@@ -71,7 +61,6 @@ STYLE = f"""
 #MainMenu, footer, .stAppDeployButton {{ visibility: hidden; }}
 header[data-testid="stHeader"] {{ background: transparent; }}
 
-/* ---------- Banner utama ---------- */
 .st-key-hero {{
     background: url("{STAR}"),
                 linear-gradient(120deg, #1e40af 0%, {BLUE} 48%, {TEAL} 100%) !important;
@@ -92,7 +81,6 @@ header[data-testid="stHeader"] {{ background: transparent; }}
 }}
 .hero-sub {{ font-size: .95rem; margin-top: .3rem; color: rgba(255,255,255,.88) !important; }}
 
-/* ---------- Sidebar ---------- */
 section[data-testid="stSidebar"] {{ border-right: 1px solid rgba(128,128,128,.18); }}
 .brand {{
     display: flex; align-items: center; gap: .75rem;
@@ -109,7 +97,6 @@ section[data-testid="stSidebar"] {{ border-right: 1px solid rgba(128,128,128,.18
 .brand-name {{ font-family: 'Amiri', Georgia, serif; font-weight: 700; font-size: 1.3rem; line-height: 1.1; color: #fff; }}
 .brand-sub {{ font-size: .74rem; color: rgba(255,255,255,.85); }}
 
-/* Menu navigasi (tombol) */
 section[data-testid="stSidebar"] .stButton > button {{
     justify-content: flex-start; width: 100%;
     padding: .55rem .85rem; border: none; border-radius: 10px;
@@ -148,7 +135,6 @@ section[data-testid="stSidebar"] .stButton {{ margin-bottom: -.35rem; }}
     font-size: .72rem; opacity: .65;
 }}
 
-/* ---------- Judul halaman ---------- */
 .page-title {{
     font-family: 'Amiri', Georgia, serif;
     font-size: 2.3rem; font-weight: 700; margin: 0; line-height: 1.2;
@@ -156,7 +142,6 @@ section[data-testid="stSidebar"] .stButton {{ margin-bottom: -.35rem; }}
 .page-sub {{ opacity: .65; margin: .2rem 0 1.5rem 0; font-size: .95rem; }}
 .stApp h2, .stApp h3 {{ font-family: 'Amiri', Georgia, serif; font-weight: 700; }}
 
-/* ---------- Kartu statistik ---------- */
 .stat {{
     border: 1px solid rgba(128,128,128,.22); border-radius: 14px;
     padding: 1rem 1.1rem; background: rgba(128,128,128,.05); height: 100%;
@@ -167,7 +152,6 @@ section[data-testid="stSidebar"] .stButton {{ margin-bottom: -.35rem; }}
 .stat-label {{ font-size: .8rem; opacity: .65; }}
 .stat-value {{ font-size: 1.5rem; font-weight: 700; margin-top: .15rem; }}
 
-/* ---------- Kartu aliran kebaikan ---------- */
 .flow {{
     border: 1px solid rgba(128,128,128,.22); border-radius: 14px;
     padding: 1.1rem 1.3rem; margin-top: 1rem;
@@ -175,7 +159,6 @@ section[data-testid="stSidebar"] .stButton {{ margin-bottom: -.35rem; }}
 }}
 .flow-title {{ font-family: 'Amiri', Georgia, serif; font-size: 1.2rem; font-weight: 700; }}
 
-/* ---------- Kartu program ---------- */
 .camp {{
     border: 1px solid rgba(128,128,128,.22); border-radius: 14px;
     padding: 1.1rem 1.2rem; margin-bottom: .9rem; background: rgba(128,128,128,.04);
@@ -197,7 +180,6 @@ section[data-testid="stSidebar"] .stButton {{ margin-bottom: -.35rem; }}
     margin-top: .55rem; font-size: .82rem; opacity: .75;
 }}
 
-/* ---------- Alur status (stepper) ---------- */
 .steps {{ display: flex; margin: 1.2rem 0 .5rem 0; }}
 .step {{ flex: 1; text-align: center; position: relative; }}
 .step:not(:first-child)::before {{
@@ -220,7 +202,6 @@ section[data-testid="stSidebar"] .stButton {{ margin-bottom: -.35rem; }}
 .step-lb {{ font-size: .8rem; margin-top: .4rem; opacity: .6; }}
 .step.done .step-lb, .step.now .step-lb {{ opacity: 1; font-weight: 600; }}
 
-/* ---------- Jejak dana (timeline) ---------- */
 .tl {{ margin: .8rem 0 1rem 1.2rem; border-left: 2px solid rgba(128,128,128,.3); }}
 .tl-item {{ position: relative; padding: 0 0 1.2rem 1.6rem; }}
 .tl-dot {{
@@ -234,47 +215,50 @@ section[data-testid="stSidebar"] .stButton {{ margin-bottom: -.35rem; }}
     border-left: 3px solid {GOLD}; background: {GOLD}14;
 }}
 
-/* ---------- Kotak info ---------- */
 .note {{
     border-left: 3px solid {GOLD}; background: {GOLD}14;
     padding: .8rem 1rem; border-radius: 0 10px 10px 0; font-size: .88rem;
 }}
-.doa {{
-    margin-top: .6rem; padding: .8rem 1rem; border-radius: 12px; text-align: center;
-    border: 1px solid {GOLD}66; background: {GOLD}14;
-    font-family: 'Amiri', Georgia, serif; font-size: 1.1rem;
-}}
 
-/* Form & tombol */
 div[data-testid="stForm"] {{ border-radius: 14px; border: 1px solid rgba(128,128,128,.22); padding: 1.2rem; }}
-div[data-testid="stFormSubmitButton"] > button {{ border-radius: 10px; font-weight: 600; }}
-div[data-testid="stFormSubmitButton"] > button[kind="primaryFormSubmit"] {{
-    background: linear-gradient(120deg, {BLUE}, {TEAL}); border: none; color: #fff;
-}}
 </style>
 """
 st.markdown(STYLE, unsafe_allow_html=True)
 
 # =========================================================
-# KONEKSI BLOCKCHAIN & KONTRAK
+# KONEKSI BLOCKCHAIN SEPOLIA & KONTRAK
 # =========================================================
 
-w3 = Web3(Web3.HTTPProvider(RPC_URL, request_kwargs={"timeout": 5}))
-
-if not DEPLOYMENT_PATH.exists():
-    st.error("File deployment.json tidak ditemukan. Deploy contract dulu.")
+try:
+    SEPOLIA_RPC_URL = st.secrets["SEPOLIA_RPC_URL"]
+    RAW_CONTRACT_ADDRESS = st.secrets.get(
+        "CONTRACT_ADDRESS", "0x0B7dB16889B64BBcd13897Ff1cFdbb89CD9271E5"
+    )
+except Exception:
+    st.error(
+        "Secrets belum diatur. Buat file `.streamlit/secrets.toml` berisi "
+        "`SEPOLIA_RPC_URL` dan `CONTRACT_ADDRESS`."
+    )
     st.stop()
 
-with open(DEPLOYMENT_PATH, "r") as f:
-    deployment_data = json.load(f)
+w3 = Web3(Web3.HTTPProvider(SEPOLIA_RPC_URL, request_kwargs={"timeout": 15}))
 
-CONTRACT_ADDRESS = Web3.to_checksum_address(deployment_data["address"])
-
-if not ARTIFACT_PATH.exists():
-    st.error("Artifact contract tidak ditemukan. Jalankan `npx hardhat compile`.")
+if not w3.is_connected():
+    st.error("RPC Sepolia tidak terhubung. Periksa `SEPOLIA_RPC_URL` di `.streamlit/secrets.toml`.")
     st.stop()
 
-with open(ARTIFACT_PATH, "r") as f:
+if w3.eth.chain_id != SEPOLIA_CHAIN_ID:
+    st.error(f"RPC bukan jaringan Sepolia (Chain ID terbaca: {w3.eth.chain_id}, seharusnya 11155111).")
+    st.stop()
+
+CONTRACT_ADDRESS = Web3.to_checksum_address(RAW_CONTRACT_ADDRESS)
+
+abi_file = ARTIFACT_PATH if ARTIFACT_PATH.exists() else FALLBACK_ABI_PATH
+if not abi_file.exists():
+    st.error("File ABI contract tidak ditemukan. Pastikan folder `artifacts` atau `contracts/AmalTransparan.json` tersedia.")
+    st.stop()
+
+with open(abi_file, "r", encoding="utf-8") as f:
     contract_artifact = json.load(f)
 
 CONTRACT_ABI = contract_artifact["abi"]
@@ -303,7 +287,7 @@ def status_name(status_enum):
 
 
 def get_all_programs():
-    """Iterasi tokenId 1..N sampai program tidak ditemukan."""
+    """Membaca daftar program dari smart contract di Sepolia."""
     programs = []
     token_id = 1
     while token_id <= 200:
@@ -328,71 +312,255 @@ def get_all_programs():
     return programs
 
 
-def get_account():
-    """Ambil private key dari env / session state, return (address, key)."""
-    key = os.environ.get("PRIVATE_KEY", "").strip()
-    if not key:
-        key = st.session_state.get("private_key", "").strip()
-    if not key:
-        key = HARDHAT_KEY_0
-    try:
-        acct = w3.eth.account.from_key(key)
-        return acct.address, key
-    except Exception:
-        return None, None
+# =========================================================
+# KOMPONEN METAMASK (KONEKSI + TRANSAKSI TULIS VIA BROWSER)
+# =========================================================
 
+METAMASK_HTML = """
+<div class="mm-box">
+  <div class="mm-row">
+    <button id="connect-wallet" type="button">Connect MetaMask</button>
+    <button id="switch-sepolia" type="button" style="display:none; background:#d97706;">Pindah ke Sepolia</button>
+    <button id="disconnect-wallet" type="button" style="display:none; background:#dc2626;">Putuskan</button>
+  </div>
+  <p id="wallet-status" class="mm-status">Wallet belum terhubung.</p>
+  <div id="action-area" style="display:none; margin-top:0.75rem;">
+    <button id="send-tx" type="button" class="mm-primary">Kirim Transaksi via MetaMask</button>
+  </div>
+  <div id="tx-feedback" class="mm-feedback"></div>
+</div>
+"""
 
-def using_default_key():
-    return not (
-        os.environ.get("PRIVATE_KEY", "").strip()
-        or st.session_state.get("private_key", "").strip()
-    )
+METAMASK_CSS = """
+.mm-box { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+.mm-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+button {
+    padding: 0.6rem 1rem;
+    border: none;
+    border-radius: 10px;
+    background: #2563eb;
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 0.9rem;
+}
+button.mm-primary {
+    width: 100%;
+    background: linear-gradient(120deg, #2563eb, #0f9d8a);
+    padding: 0.72rem 1rem;
+}
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+.mm-status { color: var(--st-text-color); font-size: 0.85rem; margin: 0.5rem 0 0 0; overflow-wrap: anywhere; }
+.mm-feedback { margin-top: 0.75rem; font-size: 0.86rem; overflow-wrap: anywhere; color: var(--st-text-color); }
+.mm-feedback a { color: #3b82f6; font-weight: 600; }
+"""
 
+METAMASK_JS = """
+export default function(component) {
+    const { parentElement, setStateValue, data } = component;
+    const connectBtn = parentElement.querySelector("#connect-wallet");
+    const switchBtn = parentElement.querySelector("#switch-sepolia");
+    const disconnectBtn = parentElement.querySelector("#disconnect-wallet");
+    const statusEl = parentElement.querySelector("#wallet-status");
+    const actionArea = parentElement.querySelector("#action-area");
+    const sendTxBtn = parentElement.querySelector("#send-tx");
+    const feedbackEl = parentElement.querySelector("#tx-feedback");
 
-def send_transaction(fn_call, value_eth=0.0):
-    """Kirim transaksi, return dict berisi status receipt."""
-    address, key = get_account()
-    if not address:
-        return {"ok": False, "error": "Private key tidak valid."}
+    const SEPOLIA_HEX = "0xaa36a7"; // 11155111
+    let mounted = true;
+    let currentAccount = "";
+    let currentChain = "";
 
-    try:
-        nonce = w3.eth.get_transaction_count(address)
-        tx = fn_call.build_transaction(
-            {
-                "from": address,
-                "nonce": nonce,
-                "value": w3.to_wei(value_eth, "ether"),
-                "gas": 500000,
-                "gasPrice": w3.eth.gas_price,
-                "chainId": w3.eth.chain_id,
+    function ensureEthers() {
+        if (window.ethers) return Promise.resolve(window.ethers);
+        return new Promise((resolve, reject) => {
+            const existing = document.querySelector('script[data-ethers-cdn="1"]');
+            if (existing) {
+                existing.addEventListener("load", () => resolve(window.ethers));
+                existing.addEventListener("error", reject);
+                return;
             }
-        )
-        signed = w3.eth.account.sign_transaction(tx, key)
-        tx_hash = w3.eth.send_raw_transaction(signed.raw_transaction)
-        receipt = w3.eth.wait_for_transaction_receipt(tx_hash, timeout=120)
-        return {
-            "ok": receipt.status == 1,
-            "tx_hash": tx_hash.hex(),
-            "gas_used": receipt.gasUsed,
-            "block": receipt.blockNumber,
-            "from": address,
+            const s = document.createElement("script");
+            s.src = "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js";
+            s.dataset.ethersCdn = "1";
+            s.onload = () => resolve(window.ethers);
+            s.onerror = () => reject(new Error("Gagal memuat library ethers.js"));
+            document.head.appendChild(s);
+        });
+    }
+
+    function updateUI() {
+        if (!mounted) return;
+        const connected = Boolean(currentAccount);
+        const isSepolia = currentChain && currentChain.toLowerCase() === SEPOLIA_HEX;
+        const hasTxAction = Boolean(data && data.tx_config && data.tx_config.fn_name);
+
+        connectBtn.style.display = connected ? "none" : "inline-block";
+        disconnectBtn.style.display = connected ? "inline-block" : "none";
+        switchBtn.style.display = (connected && !isSepolia) ? "inline-block" : "none";
+
+        if (!connected) {
+            statusEl.textContent = "Wallet belum terhubung. Hubungkan MetaMask untuk lanjut.";
+            actionArea.style.display = "none";
+        } else if (!isSepolia) {
+            statusEl.textContent = "Terhubung: " + currentAccount + " (Bukan Sepolia! Klik Pindah ke Sepolia)";
+            actionArea.style.display = "none";
+        } else {
+            statusEl.textContent = "Sepolia aktif: " + currentAccount;
+            actionArea.style.display = hasTxAction ? "block" : "none";
+            if (hasTxAction && data.tx_config.button_label) {
+                sendTxBtn.textContent = data.tx_config.button_label;
+            }
         }
-    except Exception as e:
-        return {"ok": False, "error": str(e)}
+    }
+
+    async function readWallet() {
+        if (!window.ethereum) return;
+        const accounts = await window.ethereum.request({ method: "eth_accounts" });
+        const chainId = await window.ethereum.request({ method: "eth_chainId" });
+        if (!mounted) return;
+        currentAccount = (accounts && accounts.length > 0) ? accounts[0] : "";
+        currentChain = chainId || "";
+        setStateValue("wallet", {
+            address: currentAccount,
+            chainId: currentChain,
+            connected: Boolean(currentAccount),
+            isSepolia: currentChain.toLowerCase() === SEPOLIA_HEX
+        });
+        updateUI();
+    }
+
+    async function connectWallet() {
+        if (!window.ethereum) {
+            statusEl.textContent = "Extension MetaMask tidak ditemukan di browser ini.";
+            return;
+        }
+        try {
+            statusEl.textContent = "Meminta izin akses MetaMask...";
+            await window.ethereum.request({ method: "eth_requestAccounts" });
+            await readWallet();
+        } catch (err) {
+            statusEl.textContent = "Koneksi dibatalkan: " + (err.message || "error");
+        }
+    }
+
+    async function switchToSepolia() {
+        if (!window.ethereum) return;
+        try {
+            await window.ethereum.request({
+                method: "wallet_switchEthereumChain",
+                params: [{ chainId: SEPOLIA_HEX }]
+            });
+            await readWallet();
+        } catch (err) {
+            statusEl.textContent = "Gagal pindah ke Sepolia: " + (err.message || "error");
+        }
+    }
+
+    function disconnectWallet() {
+        currentAccount = "";
+        setStateValue("wallet", { address: "", chainId: "", connected: false, isSepolia: false });
+        updateUI();
+        statusEl.textContent = "Wallet diputus dari tampilan aplikasi.";
+    }
+
+    async function sendTransaction() {
+        if (!window.ethereum || !data || !data.tx_config) return;
+        const cfg = data.tx_config;
+        sendTxBtn.disabled = true;
+        feedbackEl.innerHTML = "Menyiapkan transaksi di MetaMask...";
+
+        try {
+            const ethers = await ensureEthers();
+            const provider = new ethers.BrowserProvider(window.ethereum);
+            const signer = await provider.getSigner();
+            const contract = new ethers.Contract(cfg.contract_address, cfg.abi, signer);
+
+            const overrides = {};
+            if (cfg.value_eth && Number(cfg.value_eth) > 0) {
+                overrides.value = ethers.parseEther(String(cfg.value_eth));
+            }
+
+            feedbackEl.innerHTML = "Silakan konfirmasi transaksi pada pop-up MetaMask...";
+            const args = cfg.args || [];
+            const tx = await contract[cfg.fn_name](...args, overrides);
+
+            feedbackEl.innerHTML =
+                "Transaksi dikirim! Menunggu konfirmasi block Sepolia...<br>" +
+                'Hash: <code>' + tx.hash + '</code> · ' +
+                '<a href="https://sepolia.etherscan.io/tx/' + tx.hash + '" target="_blank">Lihat di Etherscan</a>';
+
+            const receipt = await tx.wait();
+            if (receipt && receipt.status === 1) {
+                feedbackEl.innerHTML =
+                    "✅ <b>Alhamdulillah, transaksi berhasil!</b> (Block #" + receipt.blockNumber + ")<br>" +
+                    'Tx Hash: <code>' + tx.hash + '</code><br>' +
+                    '<a href="https://sepolia.etherscan.io/tx/' + tx.hash + '" target="_blank">Buka bukti di Sepolia Etherscan</a><br>' +
+                    "<small>Klik tombol <b>Muat ulang data</b> di bawah untuk memperbarui tampilan.</small>";
+                setStateValue("last_tx", { ok: true, tx_hash: tx.hash, block: receipt.blockNumber });
+            } else {
+                feedbackEl.innerHTML = "❌ Transaksi gagal dikonfirmasi.";
+            }
+        } catch (err) {
+            const msg = (err && (err.shortMessage || err.reason || err.message)) || "Transaksi dibatalkan/gagal";
+            feedbackEl.innerHTML = "❌ Error: " + msg;
+        } finally {
+            sendTxBtn.disabled = false;
+        }
+    }
+
+    connectBtn.addEventListener("click", connectWallet);
+    switchBtn.addEventListener("click", switchToSepolia);
+    disconnectBtn.addEventListener("click", disconnectWallet);
+    sendTxBtn.addEventListener("click", sendTransaction);
+
+    if (window.ethereum) {
+        window.ethereum.on("accountsChanged", readWallet);
+        window.ethereum.on("chainChanged", readWallet);
+        readWallet().catch(() => {});
+    }
+
+    updateUI();
+
+    return () => {
+        mounted = false;
+        connectBtn.removeEventListener("click", connectWallet);
+        switchBtn.removeEventListener("click", switchToSepolia);
+        disconnectBtn.removeEventListener("click", disconnectWallet);
+        sendTxBtn.removeEventListener("click", sendTransaction);
+    };
+}
+"""
+
+metamask_component = components.component(
+    name="amal_sepolia_metamask_tx",
+    html=METAMASK_HTML,
+    css=METAMASK_CSS,
+    js=METAMASK_JS,
+)
 
 
-def show_tx_result(result, doa=None):
-    if result.get("ok"):
-        st.success("Alhamdulillah, transaksi berhasil dikonfirmasi.")
-        c1, c2 = st.columns(2)
-        c1.write(f"**Block:** {result['block']}")
-        c2.write(f"**Gas terpakai:** {result['gas_used']}")
-        st.caption(f"Dari: `{result['from']}`")
-        st.code(result["tx_hash"], language="text")
-        if doa:
-            st.markdown(f'<div class="doa">{html.escape(doa)}</div>', unsafe_allow_html=True)
-    else:
-        st.error(f"Transaksi gagal: {result.get('error', 'unknown error')}")
+def render_metamask_action(key, fn_name=None, args=None, value_eth=0, button_label="Kirim Transaksi"):
+    payload = {}
+    if fn_name:
+        payload["tx_config"] = {
+            "contract_address": CONTRACT_ADDRESS,
+            "abi": CONTRACT_ABI,
+            "fn_name": fn_name,
+            "args": args or [],
+            "value_eth": value_eth,
+            "button_label": button_label,
+        }
+    res = metamask_component(
+        key=key,
+        data=payload,
+        default={"wallet": {"address": "", "chainId": "", "connected": False, "isSepolia": False}, "last_tx": None},
+        on_wallet_change=lambda: None,
+        on_last_tx_change=lambda: None,
+    )
+    if st.button("Muat ulang data dari Sepolia", key=f"refresh_{key}", icon=":material/refresh:"):
+        st.rerun()
+    return res if isinstance(res, dict) else {}
 
 
 # =========================================================
@@ -494,114 +662,9 @@ def timeline(riwayat):
 
 
 # =========================================================
-# KOMPONEN METAMASK (display wallet saja)
-# =========================================================
-
-WALLET_HTML = """
-<div>
-  <button id="connect-wallet" type="button">Connect Wallet</button>
-  <button id="disconnect-wallet" type="button" style="display:none; background-color:#d9534f; margin-left:10px;">Putuskan Wallet</button>
-  <p id="wallet-status">Wallet belum terhubung.</p>
-</div>
-"""
-
-WALLET_CSS = """
-button {
-    padding: 0.6rem 1rem;
-    border: none;
-    border-radius: 8px;
-    background: var(--st-primary-color);
-    color: white;
-    font-weight: 600;
-    cursor: pointer;
-}
-button#disconnect-wallet { background-color: #d9534f; }
-p { color: var(--st-text-color); overflow-wrap: anywhere; }
-"""
-
-WALLET_JS = """
-export default function(component) {
-    const { parentElement, setStateValue } = component;
-    const connectBtn = parentElement.querySelector("#connect-wallet");
-    const disconnectBtn = parentElement.querySelector("#disconnect-wallet");
-    const status = parentElement.querySelector("#wallet-status");
-    let mounted = true;
-
-    function updateUI(isConnected, address = "") {
-        if (!mounted) return;
-        connectBtn.style.display = isConnected ? "none" : "inline-block";
-        disconnectBtn.style.display = isConnected ? "inline-block" : "none";
-        status.textContent = isConnected ? "Wallet terhubung: " + address : "Wallet belum terhubung.";
-    }
-
-    async function readWallet() {
-        if (!window.ethereum) return;
-        const accounts = await window.ethereum.request({ method: "eth_accounts" });
-        const chainId = await window.ethereum.request({ method: "eth_chainId" });
-        if (!mounted) return;
-        if (accounts && accounts.length > 0) {
-            setStateValue("wallet", { address: accounts[0], chainId: chainId, connected: true });
-            updateUI(true, accounts[0]);
-        } else {
-            setStateValue("wallet", { address: "", chainId: chainId, connected: false });
-            updateUI(false);
-        }
-    }
-
-    async function connectWallet() {
-        if (!window.ethereum) {
-            status.textContent = "MetaMask tidak ditemukan.";
-            return;
-        }
-        try {
-            status.textContent = "Menunggu persetujuan akses akun...";
-            await window.ethereum.request({ method: "eth_requestAccounts" });
-            await readWallet();
-        } catch (error) {
-            status.textContent = "Koneksi gagal: " + (error.message || "error");
-        }
-    }
-
-    function disconnectWallet() {
-        if (!mounted) return;
-        setStateValue("wallet", { address: "", chainId: "", connected: false });
-        updateUI(false);
-        status.textContent = "Wallet diputus dari aplikasi.";
-    }
-
-    connectBtn.addEventListener("click", connectWallet);
-    disconnectBtn.addEventListener("click", disconnectWallet);
-
-    if (window.ethereum) {
-        window.ethereum.on("accountsChanged", (accounts) => {
-            if (accounts && accounts.length > 0) readWallet();
-            else disconnectWallet();
-        });
-        readWallet().catch(() => {});
-    }
-
-    return () => {
-        mounted = false;
-        connectBtn.removeEventListener("click", connectWallet);
-        disconnectBtn.removeEventListener("click", disconnectWallet);
-    };
-}
-"""
-
-wallet_component = components.component(
-    name="amal_metamask_wallet_toggle",
-    html=WALLET_HTML,
-    css=WALLET_CSS,
-    js=WALLET_JS,
-)
-
-# =========================================================
 # SIDEBAR
 # =========================================================
 
-connected = w3.is_connected()
-
-# (label, ikon Material)
 NAV_ITEMS = [
     ("Beranda", ":material/dashboard:"),
     ("Program Amal", ":material/format_list_bulleted:"),
@@ -643,19 +706,13 @@ with st.sidebar:
 
     st.divider()
 
-    if connected:
-        st.markdown(
-            f'<div class="node-status"><span class="dot on"></span>'
-            f"Node terhubung · Block {w3.eth.block_number}</div>"
-            f'<div class="net">Kontrak: <code>{CONTRACT_ADDRESS[:8]}…{CONTRACT_ADDRESS[-6:]}</code><br>'
-            f"Chain ID: {w3.eth.chain_id}</div>",
-            unsafe_allow_html=True,
-        )
-    else:
-        st.markdown(
-            '<div class="node-status"><span class="dot off"></span>Node tidak terhubung</div>',
-            unsafe_allow_html=True,
-        )
+    st.markdown(
+        f'<div class="node-status"><span class="dot on"></span>'
+        f"Sepolia terhubung · Block {w3.eth.block_number}</div>"
+        f'<div class="net">Kontrak: <code>{CONTRACT_ADDRESS[:8]}…{CONTRACT_ADDRESS[-6:]}</code><br>'
+        f"Chain ID: {w3.eth.chain_id} (Sepolia)</div>",
+        unsafe_allow_html=True,
+    )
 
     st.markdown(
         '<div class="hadith">“Apabila manusia meninggal, terputuslah amalnya kecuali tiga: '
@@ -666,15 +723,8 @@ with st.sidebar:
 
 menu = st.session_state["menu"]
 
-if not connected:
-    st.error(
-        "Tidak dapat terhubung ke Hardhat node di `http://127.0.0.1:8545`. "
-        "Jalankan `npx hardhat node`."
-    )
-    st.stop()
-
 # =========================================================
-# BANNER UTAMA (blok biru, terpisah dari konten halaman)
+# BANNER UTAMA
 # =========================================================
 
 with st.container(key="hero"):
@@ -682,7 +732,7 @@ with st.container(key="hero"):
         '<span class="hero-pill">صدقة جارية</span>'
         '<div class="hero-title">Amal Transparan</div>'
         '<div class="hero-sub">Platform penggalangan dana transparan berbasis '
-        "blockchain (Hardhat + Web3.py)</div>",
+        "blockchain (Sepolia Testnet + MetaMask + Web3.py)</div>",
         unsafe_allow_html=True,
     )
 
@@ -691,7 +741,7 @@ with st.container(key="hero"):
 # =========================================================
 
 if menu == "Beranda":
-    page_header("Beranda", "Ringkasan seluruh program amal yang tercatat di blockchain.")
+    page_header("Beranda", "Ringkasan seluruh program amal yang tercatat di Sepolia Testnet.")
 
     programs = get_all_programs()
     total_raised = sum(p["terkumpul"] for p in programs)
@@ -718,7 +768,7 @@ if menu == "Beranda":
     st.write("")
     st.subheader("Program terbaru")
     if not programs:
-        st.info("Belum ada program. Mulai kebaikan pertama di menu **Buat Program**.")
+        st.info("Belum ada program di Sepolia. Mulai kebaikan pertama di menu **Buat Program**.")
     else:
         for p in programs[-5:][::-1]:
             st.markdown(campaign_card(p), unsafe_allow_html=True)
@@ -728,7 +778,7 @@ if menu == "Beranda":
 # =========================================================
 
 elif menu == "Program Amal":
-    page_header("Program Amal", "Semua program yang tercatat di smart contract.")
+    page_header("Program Amal", "Semua program yang tercatat di smart contract Sepolia.")
     programs = get_all_programs()
 
     if not programs:
@@ -757,55 +807,48 @@ elif menu == "Program Amal":
 # =========================================================
 
 elif menu == "Buat Program":
-    page_header("Buat Program", "Niatkan kebaikan, lalu catat di blockchain agar transparan.")
+    page_header("Buat Program", "Niatkan kebaikan, lalu catat di blockchain Sepolia via MetaMask.")
 
     form_col, info_col = st.columns([3, 2], gap="large")
 
     with form_col:
-        with st.form("form_buat_kampanye", border=True):
-            nama = st.text_input("Nama program *")
-            deskripsi = st.text_area("Deskripsi", height=120)
-            target_eth = st.number_input(
-                "Target dana (ETH) *", min_value=0.000001, value=0.01, format="%.6f"
-            )
-            metadata_uri = st.text_input(
-                "Metadata URI (opsional)", value="https://example.com/amal.json"
-            )
-            submitted = st.form_submit_button(
-                "Buat program", type="primary", use_container_width=True
+        nama = st.text_input("Nama program *", key="buat_nama")
+        deskripsi = st.text_area("Deskripsi", height=110, key="buat_desc")
+        target_eth = st.number_input(
+            "Target dana (ETH) *", min_value=0.000001, value=0.01, format="%.6f", key="buat_target"
+        )
+        metadata_uri = st.text_input(
+            "Metadata URI (opsional)", value="https://example.com/amal.json", key="buat_uri"
+        )
+
+        st.divider()
+        if not nama.strip() or target_eth <= 0:
+            st.warning("Isi Nama program dan Target dana (> 0) terlebih dahulu untuk mengaktifkan tombol transaksi.")
+            render_metamask_action(key="mm_buat_idle")
+        else:
+            target_wei_str = str(w3.to_wei(target_eth, "ether"))
+            render_metamask_action(
+                key="mm_buat_tx",
+                fn_name="buatProgramAmal",
+                args=[nama.strip(), deskripsi.strip(), target_wei_str, metadata_uri.strip()],
+                button_label="Buat Program via MetaMask",
             )
 
     with info_col:
         st.markdown(
-            '<div class="note"><b>Apa yang terjadi?</b><br>'
-            "Form ini memanggil <code>buatProgramAmal()</code> pada smart contract: "
-            "data program disimpan dan sebuah NFT sertifikat dicetak untuk pengelola. "
-            "Semua aliran dana bisa ditelusuri siapa saja.</div>",
+            '<div class="note"><b>Cara kerja di Sepolia:</b><br>'
+            "1. Isi data program di sebelah kiri.<br>"
+            "2. Pastikan MetaMask terhubung ke jaringan <b>Sepolia</b>.<br>"
+            "3. Klik <b>Buat Program via MetaMask</b> dan konfirmasi di pop-up wallet Anda.</div>",
             unsafe_allow_html=True,
         )
-
-    if submitted:
-        if not nama.strip():
-            st.warning("Nama program wajib diisi.")
-        elif target_eth <= 0:
-            st.warning("Target dana harus lebih dari 0.")
-        else:
-            target_wei = w3.to_wei(target_eth, "ether")
-            fn = amal_contract.functions.buatProgramAmal(
-                nama.strip(), deskripsi.strip(), target_wei, metadata_uri.strip()
-            )
-            with st.spinner("Mengirim transaksi..."):
-                result = send_transaction(fn)
-            show_tx_result(result)
-            if result.get("ok"):
-                st.balloons()
 
 # =========================================================
 # PAGE: DETAIL & RIWAYAT
 # =========================================================
 
 elif menu == "Detail & Riwayat":
-    page_header("Detail & Riwayat", "Telusuri data program dan setiap aliran dananya.")
+    page_header("Detail & Riwayat", "Telusuri data program dan setiap aliran dananya di Sepolia.")
 
     p, programs = campaign_select("Pilih program")
     if not programs:
@@ -840,7 +883,7 @@ elif menu == "Detail & Riwayat":
                         }
                         for r in riwayat
                     ]
-                    st.dataframe(rows, width="stretch", hide_index=True)
+                    st.dataframe(rows, use_container_width=True, hide_index=True)
         except Exception as e:
             st.error(f"Gagal mengambil riwayat: {e}")
 
@@ -849,7 +892,7 @@ elif menu == "Detail & Riwayat":
 # =========================================================
 
 elif menu == "Sedekah":
-    page_header("Sedekah", "Salurkan donasi ke program pilihan Anda.")
+    page_header("Sedekah", "Salurkan donasi ke program pilihan Anda menggunakan MetaMask.")
 
     p, programs = campaign_select("Pilih program", key="donasi_select")
     if not programs:
@@ -864,43 +907,33 @@ elif menu == "Sedekah":
             st.markdown(campaign_card(p), unsafe_allow_html=True)
             st.caption(f"Sisa target: **{fmt_eth(sisa)}**")
 
-        submitted = False
-        nominal = 0.0
-        confirm = False
         with form_col:
             if p["status_enum"] >= 2:
                 st.info("Program ini sudah ditutup untuk donasi karena dana telah disalurkan.")
             elif sisa <= 0:
                 st.success("Target program sudah tercapai. Terima kasih para donatur!")
             else:
-                with st.form("form_donasi", border=True):
-                    max_val = float(eth(sisa))
-                    nominal = st.number_input(
-                        "Nominal donasi (ETH)",
-                        min_value=0.000001,
-                        max_value=max_val,
-                        value=min(0.001, max_val),
-                        format="%.6f",
-                    )
-                    confirm = st.checkbox("Saya mengonfirmasi donasi ini")
-                    submitted = st.form_submit_button(
-                        "Kirim sedekah", type="primary", use_container_width=True
-                    )
-
-        if submitted:
-            if not confirm:
-                st.warning("Centang konfirmasi donasi terlebih dahulu.")
-            elif nominal <= 0:
-                st.warning("Nominal donasi harus lebih dari 0.")
-            else:
-                fn = amal_contract.functions.donasi(token_id)
-                with st.spinner(f"Mengirim donasi {nominal} ETH..."):
-                    result = send_transaction(fn, value_eth=nominal)
-                show_tx_result(
-                    result,
-                    doa="Jazakumullahu khairan. Semoga menjadi sedekah jariyah "
-                    "yang pahalanya terus mengalir.",
+                max_val = float(eth(sisa))
+                nominal = st.number_input(
+                    "Nominal donasi (ETH)",
+                    min_value=0.000001,
+                    max_value=max_val,
+                    value=min(0.001, max_val),
+                    format="%.6f",
+                    key="donasi_nominal",
                 )
+                confirm = st.checkbox("Saya mengonfirmasi donasi ini", key="donasi_confirm")
+                if not confirm:
+                    st.caption("Centang konfirmasi di atas untuk memunculkan tombol MetaMask.")
+                    render_metamask_action(key="mm_donasi_idle")
+                else:
+                    render_metamask_action(
+                        key="mm_donasi_tx",
+                        fn_name="donasi",
+                        args=[int(token_id)],
+                        value_eth=nominal,
+                        button_label=f"Kirim Sedekah ({nominal:.6f} ETH)",
+                    )
 
 # =========================================================
 # PAGE: PENYALURAN
@@ -909,21 +942,9 @@ elif menu == "Sedekah":
 elif menu == "Penyaluran":
     page_header("Penyaluran", "Salurkan dana terkumpul ke penerima manfaat, lalu tutup program.")
 
-    flash = st.session_state.pop("flash_tx", None)
-    if flash:
-        show_tx_result(flash["result"], flash.get("doa"))
-
-    has_salur = any(x.get("name") == "salurkanDana" for x in CONTRACT_ABI)
-
     p, programs = campaign_select("Pilih program", key="salur_select")
     if not programs:
         st.info("Belum ada program.")
-    elif not has_salur:
-        st.warning(
-            "Kontrak yang ter-deploy belum punya fungsi `salurkanDana` dan `selesaikanProgram`. "
-            "Pakai `crowdfunding.sol` versi terbaru, jalankan `npx hardhat compile`, "
-            "lalu deploy ulang."
-        )
     else:
         token_id = p["token_id"]
         status_enum = p["status_enum"]
@@ -934,17 +955,12 @@ elif menu == "Penyaluran":
             pengelola = amal_contract.functions.getPengelolaProgram(token_id).call()
         except Exception:
             pengelola = None
-        akun, _ = get_account()
-        is_owner = bool(pengelola and akun and pengelola.lower() == akun.lower())
 
         st.write("")
-        if is_owner:
-            st.success("Akun penandatangan adalah pengelola program ini.")
-        else:
-            st.warning(
-                "Hanya pengelola (pemilik NFT) yang bisa menyalurkan dan menyelesaikan program. "
-                f"Pengelola: `{pengelola}`. Atur akun di menu **Dompet**."
-            )
+        st.info(
+            f"Hanya wallet pengelola program (`{pengelola}`) yang dapat menandatangani "
+            "penyaluran atau penyelesaian program di MetaMask."
+        )
 
         if status_enum == 0:
             sisa = max(p["target"] - p["terkumpul"], 0)
@@ -954,152 +970,71 @@ elif menu == "Penyaluran":
             )
 
         elif status_enum == 1:
-            with st.form("form_salur", border=True):
-                st.markdown(f"Dana yang akan disalurkan: **{fmt_eth(p['terkumpul'])}**")
-                penerima = st.text_input("Alamat penerima manfaat *", placeholder="0x...")
-                keterangan = st.text_input(
-                    "Keterangan penyaluran",
-                    placeholder="mis. Pembangunan sumur di Desa Sukamaju",
-                )
-                confirm = st.checkbox("Saya memastikan alamat penerima sudah benar")
-                submitted = st.form_submit_button(
-                    "Salurkan dana",
-                    type="primary",
-                    use_container_width=True,
-                    disabled=not is_owner,
-                )
-            st.caption(
-                "Untuk simulasi, pakai akun Hardhat lain sebagai penerima, "
-                "misalnya Hardhat #1: `0x70997970C51812dc3A010C7d01b50e0d17dc79C8`"
+            st.markdown(f"Dana yang akan disalurkan: **{fmt_eth(p['terkumpul'])}**")
+            penerima = st.text_input("Alamat penerima manfaat *", placeholder="0x...", key="salur_penerima")
+            keterangan = st.text_input(
+                "Keterangan penyaluran",
+                placeholder="mis. Pembangunan sumur di Desa Sukamaju",
+                key="salur_ket",
             )
+            confirm = st.checkbox("Saya memastikan alamat penerima sudah benar", key="salur_confirm")
 
-            if submitted:
-                if not Web3.is_address(penerima.strip()):
-                    st.warning("Alamat penerima tidak valid.")
-                elif not confirm:
-                    st.warning("Centang konfirmasi alamat penerima terlebih dahulu.")
-                else:
-                    fn = amal_contract.functions.salurkanDana(
-                        token_id,
+            if not Web3.is_address(penerima.strip()) or not confirm:
+                st.caption("Isi alamat penerima yang valid (0x...) dan centang konfirmasi.")
+                render_metamask_action(key="mm_salur_idle")
+            else:
+                render_metamask_action(
+                    key="mm_salur_tx",
+                    fn_name="salurkanDana",
+                    args=[
+                        int(token_id),
                         Web3.to_checksum_address(penerima.strip()),
                         keterangan.strip(),
-                    )
-                    with st.spinner("Menyalurkan dana..."):
-                        result = send_transaction(fn)
-                    if result.get("ok"):
-                        st.session_state["flash_tx"] = {
-                            "result": result,
-                            "doa": "Semoga amanah ini sampai kepada yang berhak dan menjadi kebaikan yang terus mengalir.",
-                        }
-                        st.rerun()
-                    else:
-                        show_tx_result(result)
+                    ],
+                    button_label="Salurkan Dana via MetaMask",
+                )
 
         elif status_enum == 2:
-            with st.form("form_selesai", border=True):
-                st.markdown("Dana sudah disalurkan. Tutup program dengan catatan penyelesaian.")
-                catatan = st.text_input(
-                    "Catatan penyelesaian",
-                    placeholder="mis. Sumur selesai dibangun dan sudah dipakai warga",
-                )
-                submitted = st.form_submit_button(
-                    "Tandai program selesai",
-                    type="primary",
-                    use_container_width=True,
-                    disabled=not is_owner,
-                )
-
-            if submitted:
-                fn = amal_contract.functions.selesaikanProgram(token_id, catatan.strip())
-                with st.spinner("Menutup program..."):
-                    result = send_transaction(fn)
-                if result.get("ok"):
-                    st.session_state["flash_tx"] = {
-                        "result": result,
-                        "doa": "Alhamdulillah, program selesai. Semoga menjadi amal jariyah bagi semua yang terlibat.",
-                    }
-                    st.rerun()
-                else:
-                    show_tx_result(result)
+            st.markdown("Dana sudah disalurkan. Tutup program dengan catatan penyelesaian.")
+            catatan = st.text_input(
+                "Catatan penyelesaian",
+                placeholder="mis. Sumur selesai dibangun dan sudah dipakai warga",
+                key="selesai_catatan",
+            )
+            render_metamask_action(
+                key="mm_selesai_tx",
+                fn_name="selesaikanProgram",
+                args=[int(token_id), catatan.strip()],
+                button_label="Tandai Program Selesai via MetaMask",
+            )
 
         else:
             st.success("Program ini sudah selesai. Lihat perjalanan dananya di menu **Detail & Riwayat**.")
-
 
 # =========================================================
 # PAGE: DOMPET
 # =========================================================
 
 elif menu == "Dompet":
-    page_header("Dompet", "Hubungkan MetaMask dan atur akun penandatangan transaksi.")
+    page_header("Dompet", "Hubungkan MetaMask dan periksa saldo Sepolia ETH Anda.")
 
-    left, right = st.columns(2, gap="large")
+    wallet_result = render_metamask_action(key="mm_dompet_main")
+    wallet = wallet_result.get("wallet", {}) if isinstance(wallet_result, dict) else {}
 
-    with left:
-        st.subheader("MetaMask")
-        wallet_result = wallet_component(
-            key="amal_metamask",
-            default={"wallet": {"address": "", "chainId": "", "connected": False}},
-            on_wallet_change=lambda: None,
-        )
-
-        wallet = {}
-        if isinstance(wallet_result, dict):
-            wallet = wallet_result.get("wallet", {})
-
-        if wallet.get("connected") and wallet.get("address"):
-            address = Web3.to_checksum_address(wallet["address"])
-            st.success("Wallet terhubung.")
-            st.code(address, language="text")
-
-            try:
-                wallet_chain = int(wallet["chainId"], 16)
-                if wallet_chain == w3.eth.chain_id:
-                    if st.button("Periksa saldo ETH"):
-                        bal = w3.eth.get_balance(address)
-                        st.metric("Saldo", fmt_eth(bal))
-                else:
-                    st.warning(
-                        f"Chain ID MetaMask ({wallet_chain}) berbeda dengan Hardhat ({w3.eth.chain_id})."
-                    )
-            except Exception as e:
-                st.error(f"Gagal memproses wallet: {e}")
+    if wallet.get("connected") and wallet.get("address"):
+        address = Web3.to_checksum_address(wallet["address"])
+        st.success("Wallet terhubung.")
+        st.code(address, language="text")
+        if wallet.get("isSepolia"):
+            bal = w3.eth.get_balance(address)
+            st.metric("Saldo Sepolia ETH", fmt_eth(bal))
         else:
-            st.info("Klik **Connect Wallet** untuk menghubungkan MetaMask.")
-
-    with right:
-        st.subheader("Akun penandatangan")
-        st.caption(
-            "Transaksi dikirim lewat Web3.py memakai private key. "
-            "Kosongkan untuk memakai akun Hardhat #0 (khusus development)."
-        )
-        pk = st.text_input(
-            "Private key (opsional)",
-            type="password",
-            key="private_key_input",
-            help="Hanya disimpan di session state.",
-        )
-        if pk:
-            st.session_state["private_key"] = pk
-
-        tx_address, _ = get_account()
-        if tx_address:
-            if using_default_key():
-                st.warning("Memakai akun Hardhat #0 (development).")
-            st.caption("Akun pengirim")
-            st.code(tx_address, language="text")
-            st.metric("Saldo", fmt_eth(w3.eth.get_balance(tx_address)))
-        else:
-            st.error("Private key tidak valid.")
-
-    st.markdown(
-        '<div class="note">Hasil transaksi (berhasil atau gagal) ditampilkan langsung '
-        "di halaman <b>Buat Program</b> dan <b>Sedekah</b>.</div>",
-        unsafe_allow_html=True,
-    )
+            st.warning("Silakan klik tombol **Pindah ke Sepolia** di atas agar jaringan sesuai (Chain ID 11155111).")
+    else:
+        st.info("Klik **Connect MetaMask** di atas untuk menghubungkan akun Sepolia Anda.")
 
 st.write("")
 st.caption(
     "Amal Transparan — Praktikum Blockchain · Smart contract: `AmalTransparan.sol` · "
-    "Semoga setiap kebaikan menjadi amal jariyah."
+    "Jaringan: Sepolia Testnet."
 )
