@@ -1,113 +1,111 @@
 # Amal Transparan
 
-Platform penggalangan dana transparan berbasis blockchain untuk sedekah jariyah. Setiap program amal, donasi, penyaluran, dan penyelesaian program dicatat di smart contract sehingga alirannya bisa ditelusuri.
+Platform penggalangan dana dan sedekah jariyah transparan berbasis blockchain Ethereum **Sepolia Testnet**. Setiap program amal dicetak sebagai sertifikat NFT (ERC-721), dan seluruh aliran dana—mulai dari pembuatan program, donasi, penyaluran, hingga penyelesaian—tercatat permanen di *smart contract* sehingga dapat diaudit secara terbuka.
 
-**Teknologi:** Solidity + Hardhat (blockchain lokal), Web3.py, Streamlit.
+**Teknologi:** Solidity `0.8.28` + OpenZeppelin (ERC-721), Hardhat, Web3.py, Ethers.js v6 + MetaMask, Streamlit.
 
-## Alur program
+## Alur Program
 
-```
+```text
 Dibuat  ->  Terkumpul  ->  Disalurkan  ->  Selesai
 ```
 
-| Tahap | Terjadi saat | Siapa |
-|---|---|---|
-| Dibuat | Program didaftarkan, NFT sertifikat dicetak | Pengelola |
-| Terkumpul | Total donasi mencapai target (otomatis) | Donatur |
-| Disalurkan | Dana dikirim ke alamat penerima manfaat | Pengelola |
-| Selesai | Program ditutup dengan catatan penyelesaian | Pengelola |
+| Tahap | Terjadi saat | Aktor |
+| :--- | :--- | :--- |
+| **Dibuat** | Program didaftarkan & NFT sertifikat (`AMAL`) dicetak | Pengelola |
+| **Terkumpul** | Total donasi mencapai target secara otomatis | Donatur |
+| **Disalurkan** | Seluruh dana dikirim ke alamat penerima manfaat | Pengelola |
+| **Selesai** | Program ditutup dengan catatan penyelesaian | Pengelola |
 
-## Kebutuhan
+## Prasyarat
 
 - Node.js 18 atau lebih baru
 - Python 3.10 atau lebih baru
-- Browser (MetaMask opsional, hanya untuk fitur sambung wallet)
+- Ekstensi browser **MetaMask** (dengan jaringan **Sepolia Testnet** & saldo Sepolia ETH)
+- Endpoint RPC Sepolia (mis. dari Alchemy atau Infura)
 
-## Instalasi (sekali saja)
+## Struktur Proyek
 
-Dari folder proyek:
-
-```bash
-# 1. Dependensi Hardhat dan OpenZeppelin
-npm install
-
-# 2. Dependensi Python
-pip install -U streamlit web3
-```
-
-Aplikasi memakai `streamlit.components.v2`, jadi pakai Streamlit versi terbaru (`pip install -U streamlit`).
-
-## Struktur folder
-
-```
-proyek/
+```text
+AMALDANAJARIAH/
+├── .github/workflows/
+│   └── slither.yml               # Static analysis CI untuk smart contract
+├── .streamlit/
+│   └── secrets.toml.example      # Contoh konfigurasi secrets Streamlit
 ├── contracts/
-│   └── crowdfunding.sol      # smart contract AmalTransparan
-├── scripts/                  # skrip deploy (menulis deployment.json)
-├── artifacts/                # hasil compile (dibuat otomatis)
-├── deployment.json           # alamat kontrak hasil deploy
-├── app.py                    # aplikasi Streamlit
-└── hardhat.config.js
+│   ├── crowdfunding.sol          # Smart contract AmalTransparan (ERC-721)
+│   └── AmalTransparan.json       # ABI kontrak (fallback untuk deployment UI)
+├── scripts/
+│   └── deploy.js                 # Skrip deploy Hardhat (menulis deployment.json)
+├── test/
+│   └── AmalTransparan.js         # Unit test smart contract (Hardhat + Chai)
+├── .env.example                  # Contoh environment variable Hardhat
+├── app.py                        # Aplikasi web Streamlit + komponen MetaMask
+├── deployment.json               # Informasi alamat kontrak di Sepolia
+├── hardhat.config.js             # Konfigurasi compiler Solidity & jaringan Sepolia
+├── package.json                  # Dependensi Node.js / Hardhat
+└── requirements.txt              # Dependensi Python (streamlit, web3)
 ```
 
-## Menjalankan aplikasi
+## Instalasi & Menjalankan Aplikasi
 
-Buka **tiga terminal** di folder proyek.
-
-**Terminal 1: jalankan blockchain lokal**
+### 1. Kloning & Instalasi Dependensi
 
 ```bash
-npx hardhat node
+# Dependensi Python (disarankan menggunakan virtual environment)
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# Dependensi Hardhat & OpenZeppelin (opsional jika ingin compile/test/deploy kontrak)
+npm install
 ```
 
-Biarkan terminal ini terus berjalan. Node berjalan di `http://127.0.0.1:8545` (Chain ID 31337) dan menampilkan 20 akun uji beserta private key-nya.
+### 2. Konfigurasi Secrets Aplikasi
 
-**Terminal 2: compile dan deploy kontrak**
+Salin `.streamlit/secrets.toml.example` menjadi `.streamlit/secrets.toml` lalu isi RPC URL Sepolia dan alamat kontrak:
 
-```bash
-npx hardhat compile
-npx hardhat run scripts/deploy.js --network localhost
+```toml
+SEPOLIA_RPC_URL = "https://eth-sepolia.g.alchemy.com/v2/YOUR_API_KEY"
+CONTRACT_ADDRESS = "0x0B7dB16889B64BBcd13897Ff1cFdbb89CD9271E5"
 ```
 
-Ganti `scripts/deploy.js` dengan nama skrip deploy yang Anda pakai. Skrip itu harus menulis alamat kontrak ke `deployment.json`, misalnya:
-
-```json
-{ "address": "0x5FbDB2315678afecb367f032d93F642f64180aa3" }
-```
-
-**Terminal 3: jalankan aplikasi**
+### 3. Jalankan Aplikasi Streamlit
 
 ```bash
 streamlit run app.py
 ```
 
-Buka alamat yang ditampilkan (biasanya `http://localhost:8501`).
+Buka alamat yang ditampilkan di terminal (default: `http://localhost:8501`).
 
-> Setiap kali Anda **mengubah kontrak** atau **me-restart `npx hardhat node`**, ulangi compile dan deploy, lalu muat ulang browser (Ctrl+Shift+R). Data di node lokal hilang saat node dimatikan.
+## Pengujian & Deployment Smart Contract (Opsional)
 
-## Cara memakai
+Untuk mengompilasi dan menjalankan *unit test* lokal Hardhat:
 
-1. **Buat Program:** isi nama, deskripsi, dan target dana (mis. `0.001` ETH untuk mencoba).
-2. **Sedekah:** pilih program, isi nominal, kirim donasi. Ulangi sampai target tercapai (status berubah menjadi Terkumpul).
-3. **Penyaluran:** isi alamat penerima dan keterangan, lalu salurkan dana. Untuk simulasi, pakai akun Hardhat lain sebagai penerima, misalnya Hardhat #1:
-   `0x70997970C51812dc3A010C7d01b50e0d17dc79C8`
-4. **Penyaluran (lanjutan):** isi catatan penyelesaian lalu klik **Tandai program selesai**.
-5. **Detail & Riwayat:** lihat alur status dan jejak dana dari awal sampai akhir.
+```bash
+npm run compile
+npm test
+```
 
-Penyaluran dan penyelesaian hanya bisa dilakukan oleh **pengelola** (akun yang membuat program).
+Jika ingin men-deploy ulang *smart contract* ke Sepolia:
 
-## Akun penandatangan transaksi
+1. Salin `.env.example` menjadi `.env`, lalu isi `SEPOLIA_RPC_URL` dan `DEPLOYER_PRIVATE_KEY`.
+2. Jalankan perintah deploy:
 
-Transaksi ditandatangani lewat Web3.py. Urutan akun yang dipakai:
+```bash
+npm run deploy:sepolia
+```
 
-1. Environment variable `PRIVATE_KEY`, jika ada
-2. Private key yang diisi di menu **Dompet**
-3. Akun Hardhat #0 (bawaan, khusus development)
+Skrip `scripts/deploy.js` akan otomatis memperbarui `deployment.json`. Pastikan juga menyinkronkan `CONTRACT_ADDRESS` di `.streamlit/secrets.toml` serta ABI di `contracts/AmalTransparan.json` jika kontrak diubah.
 
-Untuk mencoba sebagai akun lain, isi private key-nya di menu **Dompet**.
+## Kontrak Ter-deploy (Sepolia Testnet)
 
-> Jangan pernah memakai private key dompet asli di aplikasi ini. Private key akun Hardhat sudah publik dan hanya aman untuk jaringan lokal.
+- **Contract Name:** `AmalTransparan` (`AMAL`)
+- **Network:** Ethereum Sepolia (`Chain ID: 11155111`)
+- **Address:** `0x0B7dB16889B64BBcd13897Ff1cFdbb89CD9271E5`
 
-## Catatan
+## Catatan Keamanan
 
-Proyek ini dibuat untuk praktikum blockchain di jaringan lokal. Kontraknya belum diaudit dan belum disiapkan untuk jaringan publik.
+- Penandatanganan transaksi dilakukan sepenuhnya di sisi browser melalui **MetaMask** — aplikasi tidak pernah meminta atau menyimpan *private key* pengguna.
+- Jangan pernah melakukan *commit* file `.env` atau `.streamlit/secrets.toml` ke repositori publik.
+# CROWDFUNDING
