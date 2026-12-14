@@ -109,3 +109,4 @@ Skrip `scripts/deploy.js` akan otomatis memperbarui `deployment.json`. Pastikan 
 - Penandatanganan transaksi dilakukan sepenuhnya di sisi browser melalui **MetaMask** — aplikasi tidak pernah meminta atau menyimpan *private key* pengguna.
 - Jangan pernah melakukan *commit* file `.env` atau `.streamlit/secrets.toml` ke repositori publik.
 # CROWDFUNDING
+# CROWDFUNDING
