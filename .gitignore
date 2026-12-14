@@ -1,19 +1,26 @@
-node_modules
-.env
+# Dependencies & Virtual Environments
+node_modules/
 .venv/
+venv/
+
+# Secrets & Environment
+.env
 .streamlit/secrets.toml
 
-# Hardhat files
-/cache
-/artifacts
+# Python Cache
+__pycache__/
+*.py[cod]
+*$py.class
 
-# TypeChain files
-/typechain
-/typechain-types
+# Hardhat & Solidity Build Artifacts
+cache/
+artifacts/
+typechain/
+typechain-types/
+coverage/
+coverage.json
+ignition/deployments/
 
-# solidity-coverage files
-/coverage
-/coverage.json
-
-# Hardhat Ignition default folder for deployments against a local node
-ignition/deployments/chain-31337
+# OS & Editor Temp Files
+.DS_Store
+Thumbs.db

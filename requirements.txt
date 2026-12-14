@@ -1,2 +1,2 @@
-streamlit
-web3
+streamlit>=1.50.0
+web3>=7.0.0
